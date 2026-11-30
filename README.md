@@ -1,4 +1,4 @@
-# Sentinela DB 1.0 — MVP v8
+# Sentinela DB 1.0
 
 Refatoração do MVP com o modelo relacional alinhado ao projeto atualizado:
 - `usuario` representa a pessoa/identidade;
