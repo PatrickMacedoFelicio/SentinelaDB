@@ -1,29 +1,18 @@
 const { Module } = require('@nestjs/common');
-
+const { UsuariosMySQLController } = require('./usuarios-mysql.controller');
+const { UsuariosMySQLService } = require('./usuarios-mysql.service');
 const { DatabaseModule } = require('../database/database.module');
+const { CommonModule } = require('../common/common.module');
 const { AuthModule } = require('../auth/auth.module');
 
-const {
-  UsuariosMysqlController
-} = require('./usuarios-mysql.controller');
-
-const {
-  UsuariosMysqlService
-} = require('./usuarios-mysql.service');
-
-class UsuariosMysqlModule {}
+class UsuariosMySQLModule {}
 
 Module({
-  imports: [
-    DatabaseModule,
-    AuthModule
-  ],
-  controllers: [
-    UsuariosMysqlController
-  ],
-  providers: [
-    UsuariosMysqlService
-  ]
-})(UsuariosMysqlModule);
+    imports: [DatabaseModule,CommonModule,AuthModule],
+    controllers: [UsuariosMySQLController],
+    providers: [UsuariosMySQLService]
+})(UsuariosMySQLModule);
 
-module.exports = { UsuariosMysqlModule };
+module.exports = {
+    UsuariosMySQLModule
+};

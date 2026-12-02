@@ -113,67 +113,119 @@ class AmbientesService {
 
         await this.obter(id);
 
-        const campos = [
-            'nome',
-            'ip',
-            'tipo_ambiente',
-            'tipo_login',
-            'usuario',
-            'descricao',
-            'sgbd',
-            'porta',
-            'status',
-            'porta_login',
-            'versao_atual',
-            'sistema_operacional'
-        ];
+        return this.db.transaction(async (conn) => {
 
-        const sets = [];
-        const vals = [];
+            const campos = [
+                'nome',
+                'ip',
+                'tipo_ambiente',
+                'tipo_login',
+                'usuario',
+                'descricao',
+                'sgbd',
+                'porta',
+                'status',
+                'porta_login',
+                'versao_atual',
+                'sistema_operacional'
+            ];
 
-        for (const campo of campos) {
+            const sets = [];
+            const vals = [];
 
-            if (data[campo] !== undefined) {
+            for (const campo of campos) {
 
-                sets.push(`${campo} = ?`);
-                vals.push(data[campo]);
+                if (data[campo] !== undefined) {
+
+                    sets.push(`${campo} = ?`);
+                    vals.push(data[campo]);
+                }
             }
-        }
 
-        if (sets.length) {
+            if (sets.length) {
 
-            vals.push(id);
+                vals.push(id);
 
-            await this.db.query(`
+                await conn.execute(
+                    `
                 UPDATE ambiente
                 SET ${sets.join(', ')}
                 WHERE id = ?
-            `, vals);
-        }
+                `,
+                    vals
+                );
+            }
 
-        /*
-         * Se uma nova senha foi enviada,
-         * atualiza a credencial criptografada.
-         */
-        if (data.senha) {
+            /*
+             * Se foi enviada uma nova senha,
+             * cria ou atualiza a credencial.
+             */
+            if (data.senha) {
 
-            const senhaCriptografada =
-                this.crypto.encrypt(data.senha);
+                const senhaCriptografada =
+                    this.crypto.encrypt(data.senha);
 
-            await this.db.query(`
-                UPDATE credencial_ambiente
-                SET usuario = ?,
-                    senha_criptografado = ?,
-                    ativo = 1
+                const [credenciais] = await conn.execute(
+                    `
+                SELECT id
+                FROM credencial_ambiente
                 WHERE id_ambiente = ?
-            `, [
-                data.usuario,
-                senhaCriptografada,
-                id
-            ]);
-        }
+                  AND ativo = 1
+                ORDER BY id DESC
+                LIMIT 1
+                `,
+                    [id]
+                );
 
-        return this.obter(id);
+                if (credenciais[0]) {
+
+                    await conn.execute(
+                        `
+                    UPDATE credencial_ambiente
+                    SET usuario = ?,
+                        senha_criptografado = ?,
+                        ativo = 1
+                    WHERE id = ?
+                    `,
+                        [
+                            data.usuario,
+                            senhaCriptografada,
+                            credenciais[0].id
+                        ]
+                    );
+
+                } else {
+
+                    await conn.execute(
+                        `
+                    INSERT INTO credencial_ambiente (
+                        id_ambiente,
+                        usuario,
+                        senha_criptografado,
+                        ativo
+                    )
+                    VALUES (?, ?, ?, 1)
+                    `,
+                        [
+                            id,
+                            data.usuario,
+                            senhaCriptografada
+                        ]
+                    );
+                }
+            }
+
+            const [resultado] = await conn.execute(
+                `
+            SELECT *
+            FROM ambiente
+            WHERE id = ?
+            `,
+                [id]
+            );
+
+            return resultado[0];
+        });
     }
 
     async inativar(id) {

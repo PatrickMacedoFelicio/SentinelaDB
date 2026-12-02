@@ -16,6 +16,7 @@ const initialForm = {
 export default function Environments() {
     const [data, setData] = useState([]);
     const [form, setForm] = useState(initialForm);
+    const [editando, setEditando] = useState(null);
     const [mensagem, setMensagem] = useState('');
     const [erro, setErro] = useState('');
     const [testando, setTestando] = useState(false);
@@ -128,6 +129,54 @@ export default function Environments() {
         }
     }
 
+    function iniciarEdicao(ambiente) {
+        setEditando(ambiente.id);
+
+        setForm({
+            nome: ambiente.nome || '',
+            ip: ambiente.ip || '',
+            tipo_ambiente: ambiente.tipo_ambiente || 'DESENVOLVIMENTO',
+            sgbd: ambiente.sgbd || 'MySQL',
+            porta: ambiente.porta || 3306,
+            usuario: ambiente.usuario || '',
+            senha: '',
+            descricao: ambiente.descricao || ''
+        });
+
+        setMensagem('');
+        setErro('');
+    }
+
+    async function update(e) {
+        e.preventDefault();
+
+        setMensagem('');
+        setErro('');
+        setSalvando(true);
+
+        try {
+            await api.patch(`/ambientes/${editando}`, form);
+
+            setMensagem('Ambiente atualizado com sucesso.');
+
+            setEditando(null);
+            setForm(initialForm);
+
+            await load();
+
+        } catch (err) {
+
+            setErro(
+                err.response?.data?.message ||
+                err.response?.data?.mensagem ||
+                'Não foi possível atualizar o ambiente.'
+            );
+
+        } finally {
+            setSalvando(false);
+        }
+    }
+
     async function excluirAmbiente(id) {
         if (!window.confirm('Deseja realmente excluir este ambiente?')) {
             return;
@@ -160,8 +209,10 @@ export default function Environments() {
 
             <div className="split">
 
-                <form className="card form" onSubmit={save}>
-                    <h2>Cadastrar ambiente</h2>
+                <form className="card form" onSubmit={editando ? update : save}>
+                    <h2>
+                        {editando ? 'Editar ambiente' : 'Cadastrar ambiente'}
+                    </h2>
 
                     <label>
                         Nome
@@ -238,8 +289,12 @@ export default function Environments() {
                         <input
                             name="senha"
                             type="password"
-                            required
-                            placeholder="Senha do usuário MySQL"
+                            required={!editando}
+                            placeholder={
+                                editando
+                                    ? 'Deixe vazio para manter a senha atual'
+                                    : 'Senha do usuário MySQL'
+                            }
                             value={form.senha}
                             onChange={handleChange}
                         />
@@ -264,13 +319,29 @@ export default function Environments() {
                             {testando ? 'Testando...' : 'Testar conexão'}
                         </button>
 
-                        <button
-                            type="submit"
-                            className="primary"
-                            disabled={salvando}
-                        >
-                            {salvando ? 'Salvando...' : 'Salvar ambiente'}
+                        <button className="primary" type="submit" disabled={salvando}>
+                            {salvando
+                                ? 'Salvando...'
+                                : editando
+                                    ? 'Salvar alterações'
+                                    : 'Cadastrar ambiente'
+                            }
                         </button>
+
+                        {editando && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setEditando(null);
+                                    setForm(initialForm);
+                                    setMensagem('');
+                                    setErro('');
+                                }}
+                            >
+                                Cancelar
+                            </button>
+                        )}
+
                     </div>
                 </form>
 
@@ -329,6 +400,14 @@ export default function Environments() {
                                             >
                                                 Excluir
                                             </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => iniciarEdicao(x)}
+                                            >
+                                                Editar
+                                            </button>
+
                                         </div>
                                     </div>
                                 ))}
